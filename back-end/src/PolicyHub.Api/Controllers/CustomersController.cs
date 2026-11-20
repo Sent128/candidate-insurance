@@ -10,7 +10,7 @@ namespace back_end.PolicyHub.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-public class CustomersController : ControllerBase
+public class CustomersController : BaseController
 {
     private readonly ILogger<CustomersController> _logger;
     private readonly ICustomerService _customerService;
@@ -20,12 +20,12 @@ public class CustomersController : ControllerBase
         _customerService = customerService;
 
     }
-    private const string ViewPolicy = PermissionPolicy.Prefix + "VIEW_CUSTOMER";
+    // private const string ViewPolicy = PermissionPolicy.Prefix + "VIEW_CUSTOMER";
 
     [HttpGet]
-    [Authorize(Policy = ViewPolicy)]
+    // [Authorize(Policy = ViewPolicy)]
     [ProducesResponseType(typeof(ListResponseDto<CustomerResDto>), StatusCodes.Status200OK)]
-    public Task<ListResponseDto<CustomerResDto>> GetListCustomer([FromBody] ListFilterReqDto filter, CancellationToken cancellationToken = default)
+    public Task<ListResponseDto<CustomerResDto>> GetListCustomer([FromQuery] ListFilterReqDto filter, CancellationToken cancellationToken = default)
     {
         return _customerService.GetListCustomer(filter, cancellationToken);
     }
