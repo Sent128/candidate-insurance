@@ -1,8 +1,9 @@
 
-using back_end.src.PolicyHub.Application.Dtos;
 using back_end.src.PolicyHub.Application.Interfaces;
 using back_end.src.PolicyHub.Domain.Interfaces;
 using back_end.src.PolicyHub.Domain.Entities;
+using back_end.src.PolicyHub.Application.Dtos.Customer;
+using back_end.src.PolicyHub.Application.Dtos.Base;
 
 namespace back_end.src.PolicyHub.Application.Services
 
@@ -14,18 +15,82 @@ namespace back_end.src.PolicyHub.Application.Services
         {
             _customerRepository = customerRepository;
         }
-        public CustomerEntity CreateCustomer(CustomerReqDto customer)
+
+        private static CustomerResDto MapToDetailDto(CustomerEntity m) => new()
         {
-            var customerEntity = new CustomerEntity
+            Id = m.Id,
+            NationalId = m.NationalId,
+            FirstName = m.FirstName,
+            LastName = m.LastName,
+            DateOfBirth = m.DateOfBirth,
+            Email = m.Email,
+            Phone = m.Phone,
+            CreatedAt = m.CreatedAt,
+            UpdatedAt = m.UpdatedAt,
+            IsDeleted = m.IsDeleted
+        };
+        private static CustomerEntity MapToEntity(CustomerReqDto m) => new()
+        {
+            NationalId = m.NationalId,
+            FirstName = m.FirstName,
+            LastName = m.LastName,
+            DateOfBirth = m.DateOfBirth,
+            Email = m.Email,
+            Phone = m.Phone,
+        };
+
+        public async Task<ListResponseDto<CustomerResDto>> GetListCustomer(ListFilterReqDto filter, CancellationToken cancellationToken)
+        {
+            int page = filter.Page <= 0 ? 1 : filter.Page;
+            int pageSize = filter.PageSize <= 0 ? 20 : filter.PageSize;
+
+            var (items, totalCount) = await _customerRepository.GetListCustomer(filter, cancellationToken);
+            var pagedResponse = new ListResponseDto<CustomerResDto>
             {
-                NationalId = customer.NationalId,
-                FirstName = customer.FirstName,
-                LastName = customer.LastName,
-                DateOfBirth = customer.DateOfBirth,
-                Email = customer.Email,
-                Phone = customer.Phone
+                PageSize = pageSize,
+                Page = page,
+                TotalItems = totalCount,
+                TotalPages = (int)Math.Ceiling(totalCount / (double)pageSize),
+                Items = items.Select(MapToDetailDto).ToList()
             };
-            return _customerRepository.CreateCustomer(customerEntity);
+
+            return pagedResponse;
+        }
+        public async Task<CustomerResDto?> CreateCustomer(CustomerReqDto customer, CancellationToken cancellationToken)
+        {
+            var res = await _customerRepository.CreateCustomer(MapToEntity(customer), cancellationToken);
+            return res == null ? new CustomerResDto() : MapToDetailDto(res);
+        }
+
+        public async Task<CustomerResDto> GetCustomerById(Guid id, CancellationToken cancellationToken)
+        {
+            var customer = await _customerRepository.GetCustomerById(id, cancellationToken) ?? throw new Exception("Customer not found");
+            return MapToDetailDto(customer);
+        }
+        public async Task<bool> UpdateCustomer(Guid id, CustomerReqDto customer, CancellationToken cancellationToken)
+        {
+            var cus = await _customerRepository.GetCustomerById(id, cancellationToken);
+            if (cus == null)
+            {
+                return false;
+            }
+            cus.NationalId = customer.NationalId;
+            cus.FirstName = customer.FirstName;
+            cus.LastName = customer.LastName;
+            cus.DateOfBirth = customer.DateOfBirth;
+            cus.Email = customer.Email;
+            cus.Phone = customer.Phone;
+            return await _customerRepository.UpdateCustomer(cus, cancellationToken);
+        }
+        public async Task<bool> DeleteCustomerById(Guid id, CancellationToken cancellationToken)
+        {
+            var customer = await _customerRepository.GetCustomerById(id, cancellationToken);
+            if (customer == null)
+            {
+                return false;
+            }
+            customer.IsDeleted = true;
+            return await _customerRepository.UpdateCustomer(customer, cancellationToken);
         }
     }
 }

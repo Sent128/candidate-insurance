@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace back_end.src.PolicyHub.Application.Dtos;
+namespace back_end.src.PolicyHub.Application.Dtos.Customer;
 
 public class CustomerReqDto
 {
