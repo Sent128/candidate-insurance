@@ -6,8 +6,8 @@ namespace back_end.src.PolicyHub.Application.Dtos.Policies;
 
 public class PoliciesListReqDto : ListFilterReqDto
 {
-    public Guid? CustomerId { get; set; } // ต้องเป็นลูกค้าที่มีอยู่และไม่ถูกลบ
-    public ProductTypeEnum? ProductType { get; set; }
-    public StatusTypeEnum? Status { get; set; }
+    public Guid? CustomerId { get; set; } = null!;
+    public ProductTypeEnum? ProductType { get; set; } = null!;
+    public StatusTypeEnum? Status { get; set; } = null!;
 }
 

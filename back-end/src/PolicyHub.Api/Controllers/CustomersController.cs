@@ -6,7 +6,7 @@ using back_end.src.PolicyHub.Application.Dtos.Base;
 namespace back_end.src.PolicyHub.Api.Controllers;
 
 [ApiController]
-[Route("api/v1/[controller]")]
+[Route("api/v1/customers")]
 public class CustomersController : BaseController
 {
     private readonly ILogger<CustomersController> _logger;
@@ -41,14 +41,14 @@ public class CustomersController : BaseController
     public async Task<IActionResult> UpdateCustomerById(Guid id, CustomerReqDto customer, CancellationToken cancellationToken)
     {
         var res = await _customerService.UpdateCustomer(id, customer, cancellationToken);
-        return res == HttpStatusCode.OK ? Ok(res) : res == HttpStatusCode.InternalServerError ? Problem() : NotFound(res);
+        return Ok(res);
 
     }
     [HttpDelete("{id:Guid}")]
     public async Task<IActionResult> DeleteCustomerById(Guid id, CancellationToken cancellationToken)
     {
-        var res = await _customerService.DeleteCustomerById(id, cancellationToken);
-        return res == HttpStatusCode.NoContent ? NoContent() : res == HttpStatusCode.BadRequest ? BadRequest() : NotFound();
+        await _customerService.DeleteCustomerById(id, cancellationToken);
+        return NoContent();
     }
 
 }

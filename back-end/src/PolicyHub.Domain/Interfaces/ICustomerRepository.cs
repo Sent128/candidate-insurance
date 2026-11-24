@@ -10,4 +10,5 @@ public interface ICustomerRepository
     Task<(IReadOnlyList<CustomerEntity> items, int totalCount)> GetListCustomer(ListFilterReqDto filter, CancellationToken cancellationToken);
     Task<CustomerEntity?> GetCustomerById(Guid id, CancellationToken cancellationToken);
     Task<bool> UpdateCustomer(CustomerEntity customer, CancellationToken cancellationToken);
+    Task<bool> ExistsByNationalIdOrEmail(string nationalId, string email, CancellationToken cancellationToken);
 }

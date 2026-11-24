@@ -62,8 +62,17 @@ namespace back_end.src.PolicyHub.Application.Services
         }
         public async Task<CustomerResDto?> CreateCustomer(CustomerReqDto customer, CancellationToken cancellationToken)
         {
-            var res = await _customerRepository.CreateCustomer(MapToEntity(customer), cancellationToken);
-            return res == null ? new CustomerResDto() : MapToDetailDto(res);
+            var exists = await _customerRepository.ExistsByNationalIdOrEmail(customer.NationalId, customer.Email, cancellationToken);
+            if (exists)
+            {
+                throw new ConflictException("Customer already exists.", new Dictionary<string, string[]>
+                {
+                    ["nationalId"] = ["National ID or email already exists."]
+                });
+            }
+            var res = await _customerRepository.CreateCustomer(MapToEntity(customer), cancellationToken) ??
+                throw new Exception("Failed to create customer.");
+            return MapToDetailDto(res);
         }
 
         public async Task<CustomerResDto> GetCustomerById(Guid id, CancellationToken cancellationToken)
@@ -80,19 +89,21 @@ namespace back_end.src.PolicyHub.Application.Services
             cus.DateOfBirth = customer.DateOfBirth;
             cus.Email = customer.Email;
             cus.Phone = customer.Phone;
-            var result = await _customerRepository.UpdateCustomer(cus, cancellationToken);
-            return result ? MapToDetailDto(cus) : throw new Exception("Update failed");
+            return await _customerRepository.UpdateCustomer(cus, cancellationToken) ? MapToDetailDto(cus) : throw new Exception("Update failed");
         }
         public async Task DeleteCustomerById(Guid id, CancellationToken cancellationToken)
         {
             var customer = await _customerRepository.GetCustomerById(id, cancellationToken) ?? throw new NotFoundException("Customer not found");
-            var policies = await _policiesRepository.GetPoliciesByCustomerId(id, cancellationToken);
-            if (policies.Count > 0)
+            var hasPolicies = await _policiesRepository.HasActivePoliciesByCustomerId(id, cancellationToken);
+            if (hasPolicies)
             {
-                throw new Exception("Customer has policies");
+                throw new ConflictException("Cannot delete customer with active policies.",
+                new Dictionary<string, string[]> { ["customerId"] = ["Customer has active policies."] });
             }
             customer.IsDeleted = true;
-            await _customerRepository.UpdateCustomer(customer, cancellationToken);
+            var ok = await _customerRepository.UpdateCustomer(customer, cancellationToken);
+            if (!ok) throw new Exception("Failed to delete customer.");
+
         }
     }
 }

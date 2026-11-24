@@ -68,4 +68,12 @@ public class CustomerRepository : ICustomerRepository
         await _context.SaveChangesAsync(cancellationToken);
         return true;
     }
+    public Task<bool> ExistsByNationalIdOrEmail(string nationalId, string email, CancellationToken cancellationToken)
+    {
+        return _context.Customers
+            .AsNoTracking()
+            .Where(c => !c.IsDeleted)
+            .AnyAsync(c => c.NationalId.Equals(nationalId, StringComparison.OrdinalIgnoreCase) || c.Email.Equals(email, StringComparison.OrdinalIgnoreCase), cancellationToken);
+    }
+
 }

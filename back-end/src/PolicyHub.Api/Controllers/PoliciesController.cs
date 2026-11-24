@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace back_end.src.PolicyHub.Api.Controllers;
 
 [ApiController]
-[Route("api/v1/[controller]")]
+[Route("api/v1/policies")]
 public class PoliciesController : BaseController
 {
     private readonly IPoliciesService _policyService;
@@ -44,16 +44,14 @@ public class PoliciesController : BaseController
     public async Task<IActionResult> UpdatePolicies(Guid id, PoliciesReqDto policiesReqDto, CancellationToken cancellationToken)
     {
         var result = await _policyService.UpdatePolicies(id, policiesReqDto, cancellationToken);
-        return result == HttpStatusCode.OK ? Ok(result) :
-        result == HttpStatusCode.Conflict ? Conflict(result) :
-        result == HttpStatusCode.InternalServerError ? Problem() : NotFound(result);
+        return Ok(result);
     }
 
     [HttpDelete("{id:Guid}")]
     public async Task<IActionResult> DeletePoliciesById(Guid id, CancellationToken cancellationToken)
     {
-        var result = await _policyService.DeletePoliciesById(id, cancellationToken);
-        return result == HttpStatusCode.NoContent ? NoContent() : result == HttpStatusCode.NotFound ? NotFound() : Conflict();
+        await _policyService.DeletePoliciesById(id, cancellationToken);
+        return NoContent();
     }
     [HttpPost("{id:Guid}/activate")]
     public async Task<IActionResult> ActivatePoliciesById(Guid id, CancellationToken cancellationToken)

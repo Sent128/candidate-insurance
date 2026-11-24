@@ -39,18 +39,10 @@ public class PoliciesRepository : IPoliciesRepository
                 EF.Functions.Like(x.PolicyNumber, likePattern)
             );
         }
-        if (filter.CustomerId != null)
-        {
-            query = query.Where(x => x.CustomerId == filter.CustomerId);
-        }
-        if (filter.ProductType != null)
-        {
-            query = query.Where(x => x.ProductType == filter.ProductType);
-        }
-        if (filter.Status != null)
-        {
-            query = query.Where(x => x.Status == filter.Status);
-        }
+        if (filter.CustomerId.HasValue) query = query.Where(x => x.CustomerId == filter.CustomerId);
+        if (filter.ProductType.HasValue) query = query.Where(x => x.ProductType == filter.ProductType);
+        if (filter.Status.HasValue) query = query.Where(x => x.Status == filter.Status);
+
         query = query.Where(x => !x.IsDeleted);
         query = query.OrderByDescending(x => x.Id);
         int totalCount = await query.CountAsync(cancellationToken);
@@ -93,8 +85,10 @@ public class PoliciesRepository : IPoliciesRepository
     {
         return await _context.Policies.AsNoTracking().Where(x => x.CreatedAt.Date == date.Date && !x.IsDeleted).CountAsync(cancellationToken);
     }
-    public async Task<IReadOnlyList<PoliciesEntity>> GetPoliciesByCustomerId(Guid customerId, CancellationToken cancellationToken)
+    public async Task<bool> HasActivePoliciesByCustomerId(Guid customerId, CancellationToken cancellationToken)
     {
-        return await _context.Policies.AsNoTracking().Where(x => x.CustomerId == customerId && !x.IsDeleted && (x.Status == StatusTypeEnum.Active || x.Status == StatusTypeEnum.Draft)).ToListAsync(cancellationToken);
+        return await _context.Policies.AsNoTracking().AnyAsync(p => p.CustomerId == customerId
+            && !p.IsDeleted
+            && p.Status == StatusTypeEnum.Active, cancellationToken);
     }
 }

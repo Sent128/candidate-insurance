@@ -7,6 +7,8 @@ using back_end.src.PolicyHub.Application.Dtos.Base;
 using back_end.src.PolicyHub.Domain.Enums;
 using System.Net;
 using back_end.src.PolicyHub.Domain.Exceptions;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace back_end.src.PolicyHub.Application.Services
 
@@ -51,7 +53,26 @@ namespace back_end.src.PolicyHub.Application.Services
             var running = await GenerateRunningNumber(cancellationToken);
             return $"POL-{date}-{running}";
         }
+        private static int CalculateAge(DateOnly dob, DateOnly atDate)
+        {
+            var age = atDate.Year - dob.Year;
+            if (atDate < dob.AddYears(age)) age--;
+            return age;
+        }
+        private static void ValidateCoveragePeriod(ProductTypeEnum productType, DateTime startDate, DateTime endDate)
+        {
+            TimeSpan diff = endDate - startDate;
+            TimeSpan expectedSpan = productType == ProductTypeEnum.Life ? TimeSpan.FromDays(30 * 365.25) : TimeSpan.FromDays(365);
 
+            // ใช้ diff.TotalDays แทน diff.Days เพื่อให้รองรับจำนวนวันไม่เต็มปีได้ (เช่น Travel 7 วัน)
+            if (Math.Abs(diff.TotalDays - expectedSpan.TotalDays) > 1) // 1 วันเผื่อความคลาดเคลื่อนเล็กน้อย
+            {
+                throw new ValidationAppException("Validation failed", new Dictionary<string, string[]>
+                {
+                    ["endDate"] = [$"Invalid policy duration for {productType}. Expected: {expectedSpan.TotalDays} days."]
+                });
+            }
+        }
         public async Task<ListResponseDto<PoliciesResDto>> GetListPolicies(PoliciesListReqDto filter, CancellationToken cancellationToken)
         {
             int page = filter.Page <= 0 ? 1 : filter.Page;
@@ -74,7 +95,20 @@ namespace back_end.src.PolicyHub.Application.Services
             var cus = await _customerRepository.GetCustomerById(Policies.CustomerId, cancellationToken);
             if (cus == null) throw new NotFoundException("Customer not found");
             if (Policies.SumInsured < 0) throw new BadRequestReqException(new Dictionary<string, string[]> { ["sumInsured"] = ["SumInsured cannot be negative"] });
-            if (Policies.Premium < 0 && Policies.Premium <= Policies.SumInsured) throw new BadRequestReqException(new Dictionary<string, string[]> { ["premium"] = ["Premium cannot be negative or greater than SumInsured"] });
+            if (Policies.SumInsured <= 0)
+            {
+                throw new ValidationAppException("Validation failed", new Dictionary<string, string[]>
+                {
+                    ["sumInsured"] = ["SumInsured must be greater than 0."]
+                });
+            }
+            if (Policies.Premium <= 0 || Policies.Premium > Policies.SumInsured)
+            {
+                throw new ValidationAppException("Validation failed", new Dictionary<string, string[]>
+                {
+                    ["premium"] = ["Premium must be > 0 and <= sumInsured."]
+                });
+            }
             var poli = MapToEntity(Policies);
             poli.PolicyNumber = await GeneratePolicyNumber(cancellationToken);
             poli.Status = StatusTypeEnum.Draft;
@@ -89,47 +123,46 @@ namespace back_end.src.PolicyHub.Application.Services
             var Policies = await _PoliciesRepository.GetPoliciesById(id, cancellationToken) ?? throw new NotFoundException("Policies not found");
             return MapToDetailDto(Policies);
         }
-        public async Task<HttpStatusCode> UpdatePolicies(Guid id, PoliciesReqDto Policies, CancellationToken cancellationToken)
+        public async Task<PoliciesResDto> UpdatePolicies(Guid id, PoliciesReqDto Policies, CancellationToken cancellationToken)
         {
             var poli = await _PoliciesRepository.GetPoliciesById(id, cancellationToken);
             if (poli?.IsDeleted != false)
             {
-                return HttpStatusCode.NotFound;
+                throw new NotFoundException("Policies not found");
             }
             if (poli.Status != StatusTypeEnum.Draft)
             {
-                return HttpStatusCode.Conflict;
+                throw new ConflictException("Invalid policy state transition.");
             }
             poli.CustomerId = Policies.CustomerId;
             poli.ProductType = Policies.ProductType;
             poli.Premium = Policies.Premium;
             var result = await _PoliciesRepository.UpdatePolicies(poli, cancellationToken);
-            return result ? HttpStatusCode.OK : HttpStatusCode.InternalServerError;
+            return result ? MapToDetailDto(poli) : throw new Exception("Internal server error");
         }
-        public async Task<HttpStatusCode> DeletePoliciesById(Guid id, CancellationToken cancellationToken)
+        public async Task<bool> DeletePoliciesById(Guid id, CancellationToken cancellationToken)
         {
             var Policies = await _PoliciesRepository.GetPoliciesById(id, cancellationToken);
             if (Policies == null)
             {
-                return HttpStatusCode.NotFound;
+                throw new NotFoundException("Policies not found");
             }
             if (Policies.Status != StatusTypeEnum.Draft)
             {
-                return HttpStatusCode.Conflict;
+                throw new ConflictException("Invalid policy state transition.");
             }
             Policies.IsDeleted = true;
             await _PoliciesRepository.DeletePolicies(Policies, cancellationToken);
-            return HttpStatusCode.NoContent;
+            return true;
         }
         public async Task<bool> ActivatePoliciesById(Guid id, CancellationToken cancellationToken)
         {
-            var Policies = await _PoliciesRepository.GetPoliciesById(id, cancellationToken);
-            if (Policies?.IsDeleted != false || Policies.Status != StatusTypeEnum.Draft)
+            var Policies = await _PoliciesRepository.GetPoliciesById(id, cancellationToken) ?? throw new NotFoundException("Policy not found.");
+            if (Policies.Status != StatusTypeEnum.Draft)
             {
-                return false;
+                throw new ConflictException("Invalid policy state transition.");
             }
-            var cus = await _customerRepository.GetCustomerById(Policies.CustomerId, cancellationToken);
-            if (cus == null) throw new NotFoundException("Customer not found");
+            var cus = await _customerRepository.GetCustomerById(Policies.CustomerId, cancellationToken) ?? throw new NotFoundException("Customer not found.");
             if (Policies.SumInsured < 0)
             {
                 throw new ValidationAppException("Validation failed", new Dictionary<string, string[]>
@@ -144,36 +177,46 @@ namespace back_end.src.PolicyHub.Application.Services
                     ["premium"] = ["Premium must be > 0 and <= sumInsured."]
                 });
             }
-            var now = DateOnly.FromDateTime(DateTime.UtcNow);
             var startDate = Policies.StartDate;
-            var age = now.Year - cus.DateOfBirth.Year;
-            if (now.Month < cus.DateOfBirth.Month || (now.Month == cus.DateOfBirth.Month && now.Day < cus.DateOfBirth.Day)) age--;
-            var minAge = Policies.ProductType == ProductTypeEnum.Travel ? 1 : 18;
-            var maxAge = Policies.ProductType == ProductTypeEnum.Travel ? 80 : 70;
-            if (!(age >= minAge && age <= maxAge))
+            var age = CalculateAge(cus.DateOfBirth, DateOnly.FromDateTime(startDate.Date));
+            var (minAge, maxAge) = Policies.ProductType == ProductTypeEnum.Travel ? (1, 80) : (18, 70);
+            if (age < minAge || age > maxAge)
             {
                 throw new ValidationAppException("Validation failed", new Dictionary<string, string[]>
                 {
-                    ["age"] = ["Age is out of range."]
+                    ["dateOfBirth"] = [$"Age at startDate must be between {minAge} and {maxAge}."]
                 });
             }
+
+            ValidateCoveragePeriod(Policies.ProductType, Policies.StartDate, Policies.EndDate);
+
             Policies.Status = StatusTypeEnum.Active;
-            Policies.EndDate = startDate.AddYears(Policies.ProductType == ProductTypeEnum.Life ? 30 : 1).AddSeconds(-1);
             return await _PoliciesRepository.UpdatePolicies(Policies, cancellationToken);
         }
         public async Task<bool> CancelPoliciesById(Guid id, PoliciesCancleReqDto policiesCancleReqDto, CancellationToken cancellationToken)
         {
-            var Policies = await _PoliciesRepository.GetPoliciesById(id, cancellationToken);
-            if (Policies?.IsDeleted != false ||
-            !(Policies.Status == StatusTypeEnum.Draft &&
-            Policies.Status == StatusTypeEnum.Active) ||
-            string.IsNullOrEmpty(policiesCancleReqDto.Reason))
+            var Policies = await _PoliciesRepository.GetPoliciesById(id, cancellationToken) ?? throw new NotFoundException("Policy not found.");
+            if (Policies.IsDeleted)
+                throw new NotFoundException("Policy not found.");
+            if (string.IsNullOrWhiteSpace(policiesCancleReqDto.Reason))
             {
-                return false;
+                throw new ValidationAppException("Validation failed", new Dictionary<string, string[]>
+                {
+                    ["reason"] = ["Cancel reason is required."]
+                });
+            }
+            var canCancel = Policies.Status == StatusTypeEnum.Draft || Policies.Status == StatusTypeEnum.Active;
+            if (!canCancel)
+            {
+                throw new ConflictException("Invalid policy state transition.", new Dictionary<string, string[]>
+                {
+                    ["status"] = ["Only Draft or Active policy can be cancelled."]
+                });
             }
             Policies.Status = StatusTypeEnum.Cancelled;
             Policies.CancelReason = policiesCancleReqDto.Reason;
-            return await _PoliciesRepository.UpdatePolicies(Policies, cancellationToken);
+            await _PoliciesRepository.UpdatePolicies(Policies, cancellationToken);
+            return true;
         }
     }
 }

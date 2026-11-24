@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using back_end.src.Helper;
+using back_end.src.PolicyHub.Api.Middleware;
 using back_end.src.PolicyHub.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 

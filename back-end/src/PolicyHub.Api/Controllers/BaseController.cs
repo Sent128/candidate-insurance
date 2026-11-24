@@ -5,7 +5,7 @@ using back_end.src.PolicyHub.Application.Dtos.Customer;
 using back_end.src.PolicyHub.Application.Dtos.Base;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
-using RedXPrint.Middlewares;
+using back_end.src.PolicyHub.Api.Middleware;
 namespace back_end.src.PolicyHub.Api.Controllers;
 
 [Produces("application/json")]

@@ -1,6 +1,8 @@
 using back_end.src.Helper;
 using back_end.src.PolicyHub.Domain.Exceptions;
 
+namespace back_end.src.PolicyHub.Api.Middleware;
+
 public class GlobalExceptionMiddleware(RequestDelegate next, ILogger<GlobalExceptionMiddleware> logger)
 {
     public async Task Invoke(HttpContext context)
