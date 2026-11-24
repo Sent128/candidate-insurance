@@ -13,6 +13,6 @@ public interface IPoliciesService
     Task<PoliciesResDto> GetPoliciesById(Guid id, CancellationToken cancellationToken);
     Task<PoliciesResDto> UpdatePolicies(Guid id, PoliciesReqDto Policies, CancellationToken cancellationToken);
     Task<bool> DeletePoliciesById(Guid id, CancellationToken cancellationToken);
-    Task<bool> ActivatePoliciesById(Guid id, CancellationToken cancellationToken);
-    Task<bool> CancelPoliciesById(Guid id, PoliciesCancleReqDto policiesCancleReqDto, CancellationToken cancellationToken);
+    Task<PoliciesResDto> ActivatePoliciesById(Guid id, CancellationToken cancellationToken);
+    Task<PoliciesResDto> CancelPoliciesById(Guid id, PoliciesCancleReqDto policiesCancleReqDto, CancellationToken cancellationToken);
 }

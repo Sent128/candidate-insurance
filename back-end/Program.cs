@@ -2,6 +2,9 @@ using System.Text.Json.Serialization;
 using back_end.src.Helper;
 using back_end.src.PolicyHub.Api.Middleware;
 using back_end.src.PolicyHub.Infrastructure.Persistence;
+using back_end.src.PolicyHub.Infrastructure.Persistence.Seed;
+using FluentValidation;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -11,8 +14,39 @@ var connectionString = builder.Configuration.GetConnectionString("DefaultConnect
 
 builder.Services.AddDbContext<PolicyHubDbContext>(options =>
     options.UseSqlServer(connectionString));
+builder.Services.AddValidatorsFromAssemblyContaining<CustomerReqDtoValidator>();
+builder.Services.AddScoped<FluentValidationActionFilter>();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.Configure<ApiBehaviorOptions>(options =>
+{
+    options.InvalidModelStateResponseFactory = context =>
+    {
+        var errors = context.ModelState
+            .Where(kvp => kvp.Value?.Errors.Count > 0)
+            .ToDictionary(
+                kvp => kvp.Key,
+                kvp => kvp.Value!.Errors.Select(e => e.ErrorMessage).ToArray());
 
-builder.Services.AddControllers().AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+        var pd = ProblemDetailsFactoryHelper.Create(
+            context.HttpContext,
+            StatusCodes.Status400BadRequest,
+            "Validation failed",
+            "https://example.com/errors/validation",
+            "One or more validation errors occurred.",
+            errors);
+
+        return new BadRequestObjectResult(pd)
+        {
+            ContentTypes = { "application/problem+json" }
+        };
+    };
+});
+builder.Services.AddControllers(options =>
+    options.Filters.Add<FluentValidationActionFilter>()
+).AddJsonOptions(options =>
+options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter())
+
+);
 // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
@@ -28,6 +62,13 @@ if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
     app.UseSwaggerUI();
+}
+if (app.Environment.IsDevelopment())
+{
+    using var scope = app.Services.CreateScope();
+    var db = scope.ServiceProvider.GetRequiredService<PolicyHubDbContext>();
+    await db.Database.MigrateAsync();
+    await PolicyHubSeed.SeedAsync(db);
 }
 
 app.UseHttpsRedirection();

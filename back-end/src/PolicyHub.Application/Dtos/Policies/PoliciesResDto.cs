@@ -15,6 +15,6 @@ public class PoliciesResDto
     public DateTime EndDate { get; set; } //ต้อง > startDate และระยะคุ้มครองไม่เกิน 1 ปี(ยกเว้น Life ไม่เกิน 30 ปี)
     public StatusTypeEnum Status { get; set; }
     public string? CancelReason { get; set; } // Required เมื่อ status = Cancelled
-    public string? RowVersion { get; set; } // concurrency token	Optimistic concurrency (Level 2)
+    public byte[]? RowVersion { get; set; } // concurrency token	Optimistic concurrency (Level 2)
 
 }

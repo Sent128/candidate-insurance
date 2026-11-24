@@ -2,6 +2,8 @@ using System.Net;
 using back_end.src.PolicyHub.Api.Controllers;
 using back_end.src.PolicyHub.Application.Dtos.Policies;
 using back_end.src.PolicyHub.Application.Interfaces;
+using back_end.src.PolicyHub.Domain.Exceptions;
+using FluentValidation;
 using Microsoft.AspNetCore.Mvc;
 
 namespace back_end.src.PolicyHub.Api.Controllers;
@@ -20,7 +22,9 @@ public class PoliciesController : BaseController
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetAllPolicies([FromQuery] PoliciesListReqDto filter, CancellationToken cancellationToken)
+    public async Task<IActionResult> GetAllPolicies(
+        [FromQuery] PoliciesListReqDto filter,
+        CancellationToken cancellationToken)
     {
         var policies = await _policyService.GetListPolicies(filter, cancellationToken);
         return Ok(policies);
@@ -34,14 +38,19 @@ public class PoliciesController : BaseController
     }
 
     [HttpPost]
-    public async Task<IActionResult> CreatePolicies(PoliciesReqDto policiesReqDto, CancellationToken cancellationToken)
+    public async Task<IActionResult> CreatePolicies(
+        [FromBody] PoliciesReqDto policiesReqDto,
+        CancellationToken cancellationToken)
     {
         var policy = await _policyService.CreatePolicies(policiesReqDto, cancellationToken);
         return CreatedAtAction(nameof(GetPolicyById), new { id = policy?.Id }, policy);
     }
 
     [HttpPut("{id:Guid}")]
-    public async Task<IActionResult> UpdatePolicies(Guid id, PoliciesReqDto policiesReqDto, CancellationToken cancellationToken)
+    public async Task<IActionResult> UpdatePolicies(
+        Guid id,
+        PoliciesReqDto policiesReqDto,
+        CancellationToken cancellationToken)
     {
         var result = await _policyService.UpdatePolicies(id, policiesReqDto, cancellationToken);
         return Ok(result);
@@ -60,7 +69,10 @@ public class PoliciesController : BaseController
         return Ok(result);
     }
     [HttpPost("{id:Guid}/cancel")]
-    public async Task<IActionResult> CancelPoliciesById(Guid id, PoliciesCancleReqDto policiesCancleReqDto, CancellationToken cancellationToken)
+    public async Task<IActionResult> CancelPoliciesById(
+        Guid id,
+        PoliciesCancleReqDto policiesCancleReqDto,
+        CancellationToken cancellationToken)
     {
         var result = await _policyService.CancelPoliciesById(id, policiesCancleReqDto, cancellationToken);
         return Ok(result);

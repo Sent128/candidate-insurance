@@ -13,8 +13,8 @@ public class PoliciesEntity
     public DateTime StartDate { get; set; }
     public DateTime EndDate { get; set; } // ต้อง > startDate และระยะคุ้มครองไม่เกิน 1 ปี (ยกเว้น Life ไม่เกิน 30 ปี)
     public StatusTypeEnum Status { get; set; }
-    public string CancelReason { get; set; } = null!;// Required เมื่อ status = Cancelled
-    public string RowVersion { get; set; } = null!;// concurrency token + Optimistic concurrency (Level 2)
+    public string? CancelReason { get; set; } // Required เมื่อ status = Cancelled
+    public byte[] RowVersion { get; set; } = null!;// concurrency token + Optimistic concurrency (Level 2)
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime? UpdatedAt { get; set; }
     public bool IsDeleted { get; set; } = false;

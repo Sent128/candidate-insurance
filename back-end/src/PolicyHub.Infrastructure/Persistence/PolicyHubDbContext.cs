@@ -16,20 +16,16 @@ public class PolicyHubDbContext : DbContext
 
     public DbSet<CustomerEntity> Customers => Set<CustomerEntity>();
     public DbSet<PoliciesEntity> Policies => Set<PoliciesEntity>();
+    public DbSet<PolicyDailyCounter> PolicyDailyCounters => Set<PolicyDailyCounter>();
 
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(PolicyHubDbContext).Assembly);
+        base.OnModelCreating(modelBuilder);
+    }
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {
         base.OnConfiguring(optionsBuilder);
 
-        var conn = Environment.GetEnvironmentVariable("ConnectionString")
-                    ?? _config.GetConnectionString("DefaultConnection")
-                    ?? _config["ConnectionString"];
-
-        if (string.IsNullOrWhiteSpace(conn))
-        {
-            throw new Exception("Connection string not found");
-        }
-
-        optionsBuilder.UseSqlServer(conn, sql => sql.CommandTimeout(30));
     }
 }

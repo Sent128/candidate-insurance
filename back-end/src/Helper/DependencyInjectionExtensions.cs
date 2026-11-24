@@ -1,7 +1,9 @@
+using back_end.src.PolicyHub.Application.Dtos.Customer;
 using back_end.src.PolicyHub.Application.Interfaces;
 using back_end.src.PolicyHub.Application.Services;
 using back_end.src.PolicyHub.Domain.Interfaces;
 using back_end.src.PolicyHub.Infrastructure.Repositories;
+using FluentValidation;
 
 namespace back_end.src.Helper;
 

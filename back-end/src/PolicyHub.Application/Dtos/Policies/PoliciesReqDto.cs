@@ -12,6 +12,8 @@ public class PoliciesReqDto
     [Required]
     public DateTime StartDate { get; set; }
     [Required]
+    public DateTime EndDate { get; set; }
+    [Required]
     public decimal SumInsured { get; set; } //> 0
     [Required]
     public decimal Premium { get; set; } //> 0 และ <= sumInsured

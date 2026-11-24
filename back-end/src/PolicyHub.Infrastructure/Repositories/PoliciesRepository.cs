@@ -13,10 +13,12 @@ namespace back_end.src.PolicyHub.Infrastructure.Repositories;
 public class PoliciesRepository : IPoliciesRepository
 {
     private readonly PolicyHubDbContext _context;
+    private readonly TimeProvider _time;
 
-    public PoliciesRepository(PolicyHubDbContext context)
+    public PoliciesRepository(PolicyHubDbContext context, TimeProvider time)
     {
         _context = context;
+        _time = time;
     }
     public async Task<PoliciesEntity?> CreatePolicies(PoliciesEntity Policies, CancellationToken cancellationToken)
     {
@@ -90,5 +92,31 @@ public class PoliciesRepository : IPoliciesRepository
         return await _context.Policies.AsNoTracking().AnyAsync(p => p.CustomerId == customerId
             && !p.IsDeleted
             && p.Status == StatusTypeEnum.Active, cancellationToken);
+    }
+    public async Task<string> GeneratePolicyNumberAsync(CancellationToken ct)
+    {
+        var dateKey = DateOnly.FromDateTime(_time.GetUtcNow().UtcDateTime).ToString("yyyyMMdd");
+
+        await using var tx = await _context.Database.BeginTransactionAsync(ct);
+
+        var counter = await _context.PolicyDailyCounters
+            .FromSqlInterpolated($"SELECT * FROM PolicyDailyCounters WITH (UPDLOCK, ROWLOCK) WHERE DateKey = {dateKey}")
+            .SingleOrDefaultAsync(ct);
+
+        if (counter == null)
+        {
+            counter = new PolicyDailyCounter { DateKey = dateKey, LastNumber = 1 };
+            _context.PolicyDailyCounters.Add(counter);
+        }
+        else
+        {
+            counter.LastNumber++;
+        }
+
+        await _context.SaveChangesAsync(ct);
+
+        var number = $"POL-{dateKey}-{counter.LastNumber:0000}";
+        await tx.CommitAsync(ct);
+        return number;
     }
 }

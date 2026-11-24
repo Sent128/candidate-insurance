@@ -70,7 +70,7 @@ namespace back_end.src.PolicyHub.Application.Services
                     ["nationalId"] = ["National ID or email already exists."]
                 });
             }
-            var res = await _customerRepository.CreateCustomer(MapToEntity(customer), cancellationToken) ??
+            var res = await _customerRepository.CreateCustomer(MapToEntity((customer)), cancellationToken) ??
                 throw new Exception("Failed to create customer.");
             return MapToDetailDto(res);
         }

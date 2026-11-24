@@ -13,4 +13,5 @@ public interface IPoliciesRepository
     Task<bool> DeletePolicies(PoliciesEntity Policies, CancellationToken cancellationToken);
     Task<int> GetCountPolicies(DateTime date, CancellationToken cancellationToken);
     Task<bool> HasActivePoliciesByCustomerId(Guid customerId, CancellationToken cancellationToken);
+    Task<string> GeneratePolicyNumberAsync(CancellationToken cancellationToken);
 }
