@@ -6,7 +6,7 @@ using back_end.src.PolicyHub.Application.Dtos.Base;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using RedXPrint.Middlewares;
-namespace back_end.PolicyHub.Api.Controllers;
+namespace back_end.src.PolicyHub.Api.Controllers;
 
 [Produces("application/json")]
 public class BaseController : ControllerBase

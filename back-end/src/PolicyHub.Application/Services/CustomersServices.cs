@@ -4,6 +4,8 @@ using back_end.src.PolicyHub.Domain.Interfaces;
 using back_end.src.PolicyHub.Domain.Entities;
 using back_end.src.PolicyHub.Application.Dtos.Customer;
 using back_end.src.PolicyHub.Application.Dtos.Base;
+using System.Net;
+using back_end.src.PolicyHub.Domain.Exceptions;
 
 namespace back_end.src.PolicyHub.Application.Services
 
@@ -11,9 +13,11 @@ namespace back_end.src.PolicyHub.Application.Services
     public class CustomerService : ICustomerService
     {
         private readonly ICustomerRepository _customerRepository;
-        public CustomerService(ICustomerRepository customerRepository)
+        private readonly IPoliciesRepository _policiesRepository;
+        public CustomerService(ICustomerRepository customerRepository, IPoliciesRepository policiesRepository)
         {
             _customerRepository = customerRepository;
+            _policiesRepository = policiesRepository;
         }
 
         private static CustomerResDto MapToDetailDto(CustomerEntity m) => new()
@@ -67,30 +71,28 @@ namespace back_end.src.PolicyHub.Application.Services
             var customer = await _customerRepository.GetCustomerById(id, cancellationToken) ?? throw new Exception("Customer not found");
             return MapToDetailDto(customer);
         }
-        public async Task<bool> UpdateCustomer(Guid id, CustomerReqDto customer, CancellationToken cancellationToken)
+        public async Task<CustomerResDto> UpdateCustomer(Guid id, CustomerReqDto customer, CancellationToken cancellationToken)
         {
-            var cus = await _customerRepository.GetCustomerById(id, cancellationToken);
-            if (cus == null)
-            {
-                return false;
-            }
+            var cus = await _customerRepository.GetCustomerById(id, cancellationToken) ?? throw new NotFoundException("Customer not found");
             cus.NationalId = customer.NationalId;
             cus.FirstName = customer.FirstName;
             cus.LastName = customer.LastName;
             cus.DateOfBirth = customer.DateOfBirth;
             cus.Email = customer.Email;
             cus.Phone = customer.Phone;
-            return await _customerRepository.UpdateCustomer(cus, cancellationToken);
+            var result = await _customerRepository.UpdateCustomer(cus, cancellationToken);
+            return result ? MapToDetailDto(cus) : throw new Exception("Update failed");
         }
-        public async Task<bool> DeleteCustomerById(Guid id, CancellationToken cancellationToken)
+        public async Task DeleteCustomerById(Guid id, CancellationToken cancellationToken)
         {
-            var customer = await _customerRepository.GetCustomerById(id, cancellationToken);
-            if (customer == null)
+            var customer = await _customerRepository.GetCustomerById(id, cancellationToken) ?? throw new NotFoundException("Customer not found");
+            var policies = await _policiesRepository.GetPoliciesByCustomerId(id, cancellationToken);
+            if (policies.Count > 0)
             {
-                return false;
+                throw new Exception("Customer has policies");
             }
             customer.IsDeleted = true;
-            return await _customerRepository.UpdateCustomer(customer, cancellationToken);
+            await _customerRepository.UpdateCustomer(customer, cancellationToken);
         }
     }
 }

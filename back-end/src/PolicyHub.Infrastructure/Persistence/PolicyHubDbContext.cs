@@ -15,7 +15,7 @@ public class PolicyHubDbContext : DbContext
     }
 
     public DbSet<CustomerEntity> Customers => Set<CustomerEntity>();
-    public DbSet<PolicyEntity> Policies => Set<PolicyEntity>();
+    public DbSet<PoliciesEntity> Policies => Set<PoliciesEntity>();
 
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {
