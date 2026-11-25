@@ -72,7 +72,6 @@ public class CustomerRepository : ICustomerRepository
     {
         return _context.Customers
             .AsNoTracking()
-            .Where(c => !c.IsDeleted)
             .AnyAsync(c => c.NationalId.Equals(nationalId, StringComparison.OrdinalIgnoreCase) || c.Email.Equals(email, StringComparison.OrdinalIgnoreCase), cancellationToken);
     }
 

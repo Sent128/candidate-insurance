@@ -95,13 +95,16 @@ public class PoliciesRepository : IPoliciesRepository
     }
     public async Task<string> GeneratePolicyNumberAsync(CancellationToken ct)
     {
-        var dateKey = DateOnly.FromDateTime(_time.GetUtcNow().UtcDateTime).ToString("yyyyMMdd");
+        var dateKey = DateOnly.FromDateTime(_time.GetUtcNow().UtcDateTime).ToString("yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture);
 
         await using var tx = await _context.Database.BeginTransactionAsync(ct);
 
-        var counter = await _context.PolicyDailyCounters
-            .FromSqlInterpolated($"SELECT * FROM PolicyDailyCounters WITH (UPDLOCK, ROWLOCK) WHERE DateKey = {dateKey}")
-            .SingleOrDefaultAsync(ct);
+        var counter = _context.Database.IsSqlServer()
+            ? await _context.PolicyDailyCounters
+                .FromSqlInterpolated($"SELECT * FROM PolicyDailyCounters WITH (UPDLOCK, ROWLOCK) WHERE DateKey = {dateKey}")
+                .SingleOrDefaultAsync(ct)
+            : await _context.PolicyDailyCounters
+                .SingleOrDefaultAsync(x => x.DateKey == dateKey, ct);
 
         if (counter == null)
         {

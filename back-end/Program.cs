@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using back_end.src.Helper;
 using back_end.src.PolicyHub.Api.Middleware;
+using back_end.src.PolicyHub.Application.Validators;
 using back_end.src.PolicyHub.Infrastructure.Persistence;
 using back_end.src.PolicyHub.Infrastructure.Persistence.Seed;
 using FluentValidation;

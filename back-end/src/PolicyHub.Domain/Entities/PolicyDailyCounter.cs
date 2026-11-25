@@ -4,5 +4,5 @@ public class PolicyDailyCounter
 {
     public string DateKey { get; set; } = null!; // yyyyMMdd
     public int LastNumber { get; set; }
-    public byte[] RowVersion { get; set; } = null!;
+    public byte[] RowVersion { get; set; } = Array.Empty<byte>();
 }

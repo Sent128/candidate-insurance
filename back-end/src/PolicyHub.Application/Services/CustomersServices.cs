@@ -77,7 +77,7 @@ namespace back_end.src.PolicyHub.Application.Services
 
         public async Task<CustomerResDto> GetCustomerById(Guid id, CancellationToken cancellationToken)
         {
-            var customer = await _customerRepository.GetCustomerById(id, cancellationToken) ?? throw new Exception("Customer not found");
+            var customer = await _customerRepository.GetCustomerById(id, cancellationToken) ?? throw new NotFoundException("Customer not found");
             return MapToDetailDto(customer);
         }
         public async Task<CustomerResDto> UpdateCustomer(Guid id, CustomerReqDto customer, CancellationToken cancellationToken)

@@ -2,6 +2,8 @@ using FluentValidation;
 using Microsoft.AspNetCore.Mvc.Filters;
 using back_end.src.PolicyHub.Domain.Exceptions;
 
+namespace back_end.src.PolicyHub.Application.Validators;
+
 public class FluentValidationActionFilter : IAsyncActionFilter
 {
     private readonly IServiceProvider _sp;

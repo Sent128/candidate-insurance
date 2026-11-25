@@ -7,6 +7,16 @@ namespace back_end.src.PolicyHub.Infrastructure.Persistence.Seed;
 
 public static class PolicyHubSeed
 {
+    private static string MakeValidThaiId(long seed)
+    {
+        var base12 = seed.ToString("000000000000"); // 12 digits
+        var sum = 0;
+        for (var i = 0; i < 12; i++)
+            sum += (base12[i] - '0') * (13 - i);
+        var check = (11 - (sum % 11)) % 10;
+        return base12 + check;
+    }
+
     public static async Task SeedAsync(PolicyHubDbContext db, CancellationToken ct = default)
     {
         if (await db.Customers.AnyAsync(ct)) return;
@@ -14,7 +24,7 @@ public static class PolicyHubSeed
         var customers = Enumerable.Range(1, 10).Select(i => new CustomerEntity
         {
             Id = Guid.NewGuid(),
-            NationalId = $"123456789{i:0000}", // ใส่ค่าที่ผ่าน checksum จริง
+            NationalId = MakeValidThaiId(100000000000 + i),
             FirstName = $"First{i}",
             LastName = $"Last{i}",
             DateOfBirth = new DateOnly(1990, 1, 1),

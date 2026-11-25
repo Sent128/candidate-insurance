@@ -2,6 +2,8 @@ using FluentValidation;
 using back_end.src.PolicyHub.Application.Dtos.Policies;
 using back_end.src.PolicyHub.Domain.Enums;
 
+namespace back_end.src.PolicyHub.Application.Validators;
+
 public class PoliciesListReqDtoValidator : AbstractValidator<PoliciesListReqDto>
 {
     public PoliciesListReqDtoValidator()

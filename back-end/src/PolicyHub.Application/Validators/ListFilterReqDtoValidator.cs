@@ -1,6 +1,8 @@
 using FluentValidation;
 using back_end.src.PolicyHub.Application.Dtos.Base;
 
+namespace back_end.src.PolicyHub.Application.Validators;
+
 public class ListFilterReqDtoValidator : AbstractValidator<ListFilterReqDto>
 {
     public ListFilterReqDtoValidator()

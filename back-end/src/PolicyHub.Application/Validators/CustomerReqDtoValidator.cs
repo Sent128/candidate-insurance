@@ -1,6 +1,8 @@
 using FluentValidation;
 using back_end.src.PolicyHub.Application.Dtos.Customer;
 
+namespace back_end.src.PolicyHub.Application.Validators;
+
 public class CustomerReqDtoValidator : AbstractValidator<CustomerReqDto>
 {
     public CustomerReqDtoValidator()
@@ -20,7 +22,7 @@ public class CustomerReqDtoValidator : AbstractValidator<CustomerReqDto>
             .When(x => !string.IsNullOrWhiteSpace(x.Phone));
     }
 
-    private static bool BeValidThaiNationalId(string? id)
+    public static bool BeValidThaiNationalId(string? id)
     {
         if (string.IsNullOrWhiteSpace(id) || id.Length != 13 || !id.All(char.IsDigit)) return false;
         var sum = 0;

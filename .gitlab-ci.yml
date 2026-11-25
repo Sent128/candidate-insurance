@@ -1,0 +1,142 @@
+stages: [lint, test, build, package]
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+backend:test:
+  stage: test
+  image: mcr.microsoft.com/dotnet/sdk:8.0
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes: [back-end/**/*, .gitlab-ci.yml]
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      changes: [back-end/**/*, .gitlab-ci.yml]
+  script:
+    - cd back-end
+    - dotnet test tests/PolicyHub.UnitTests
+      --logger "junit;LogFilePath=$CI_PROJECT_DIR/test-results/backend.xml"
+      /p:CollectCoverage=true
+      /p:CoverletOutputFormat=cobertura
+      /p:CoverletOutput=$CI_PROJECT_DIR/coverage/
+      /p:Threshold=70 /p:ThresholdType=line
+      /p:Include="[back-end]*PolicyHub.Domain*,[back-end]*PolicyHub.Application*"
+  artifacts:
+    when: always
+    reports:
+      junit: test-results/backend.xml
+      coverage_report:
+        coverage_format: cobertura
+        path: coverage/coverage.cobertura.xml
+
+frontend:test:
+  stage: test
+  image: node:20-alpine
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes: [front-end/**/*, .gitlab-ci.yml]
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      changes: [front-end/**/*, .gitlab-ci.yml]
+  script:
+    - cd front-end
+    - npm ci
+    - npm run test:ci
+  artifacts:
+    when: always
+    reports:
+      junit: front-end/junit.xml
+
+backend:build:
+  stage: build
+  image: mcr.microsoft.com/dotnet/sdk:8.0
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes: [back-end/**/*, .gitlab-ci.yml]
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      changes: [back-end/**/*, .gitlab-ci.yml]
+  script:
+    - cd back-end
+    - dotnet publish src/PolicyHub.Api -c Release -o publish /p:UseAppHost=false
+  artifacts:
+    paths:
+      - back-end/publish/
+
+frontend:build:
+  stage: build
+  image: node:20-alpine
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes: [front-end/**/*, .gitlab-ci.yml]
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      changes: [front-end/**/*, .gitlab-ci.yml]
+  script:
+    - cd front-end
+    - npm ci
+    - npm run build
+  artifacts:
+    paths:
+      - front-end/.next/
+
+backend:lint:
+  stage: lint
+  image: mcr.microsoft.com/dotnet/sdk:8.0
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes: [back-end/**/*, .gitlab-ci.yml]
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      changes: [back-end/**/*, .gitlab-ci.yml]
+  script:
+    - cd back-end
+    - dotnet format src/PolicyHub.Api --verify-no-changes
+
+frontend:lint:
+  stage: lint
+  image: node:20-alpine
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes: [front-end/**/*, .gitlab-ci.yml]
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      changes: [front-end/**/*, .gitlab-ci.yml]
+  script:
+    - cd front-end
+    - npm ci
+    - npm run lint
+
+backend:package:
+  stage: package
+  image: docker:24.0.7
+  services:
+    - docker:24.0.7-dind
+  variables:
+    DOCKER_TLS_CERTDIR: ""
+    DOCKER_BUILDKIT: "1"
+    DOCKER_DRIVER: overlay2
+    IMAGE_NAME: $CI_REGISTRY_IMAGE/backend
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      changes: [back-end/**/*, .gitlab-ci.yml]
+  script:
+    - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
+    - cd back-end
+    - docker build -t $IMAGE_NAME:latest .
+    - docker push $IMAGE_NAME:latest
+
+frontend:package:
+  stage: package
+  image: docker:24.0.7
+  services:
+    - docker:24.0.7-dind
+  variables:
+    DOCKER_TLS_CERTDIR: ""
+    DOCKER_BUILDKIT: "1"
+    DOCKER_DRIVER: overlay2
+    IMAGE_NAME: $CI_REGISTRY_IMAGE/frontend
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      changes: [front-end/**/*, .gitlab-ci.yml]
+  script:
+    - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
+    - cd front-end
+    - docker build -t $IMAGE_NAME:latest .
+    - docker push $IMAGE_NAME:latest
