@@ -1,13 +1,53 @@
 stages: [lint, test, build, package]
 
+variables:
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  NUGET_PACKAGES: "$CI_PROJECT_DIR/.nuget/packages"
+
 workflow:
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
 
+backend:lint:
+  stage: lint
+  image: mcr.microsoft.com/dotnet/sdk:8.0
+  cache:
+    paths:
+      - .nuget/packages/
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes: [back-end/**/*, .gitlab-ci.yml]
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      changes: [back-end/**/*, .gitlab-ci.yml]
+  script:
+    - cd back-end
+    - dotnet format back-end.csproj --verify-no-changes
+
+frontend:lint:
+  stage: lint
+  image: node:20-alpine
+  cache:
+    key:
+      files: [front-end/package-lock.json]
+    paths:
+      - front-end/node_modules/
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes: [front-end/**/*, .gitlab-ci.yml]
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      changes: [front-end/**/*, .gitlab-ci.yml]
+  script:
+    - cd front-end
+    - npm ci
+    - npm run lint
+
 backend:test:
   stage: test
   image: mcr.microsoft.com/dotnet/sdk:8.0
+  cache:
+    paths:
+      - .nuget/packages/
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
       changes: [back-end/**/*, .gitlab-ci.yml]
@@ -33,6 +73,11 @@ backend:test:
 frontend:test:
   stage: test
   image: node:20-alpine
+  cache:
+    key:
+      files: [front-end/package-lock.json]
+    paths:
+      - front-end/node_modules/
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
       changes: [front-end/**/*, .gitlab-ci.yml]
@@ -41,15 +86,21 @@ frontend:test:
   script:
     - cd front-end
     - npm ci
-    - npm run test:ci
+    - npm run test:ci -- --coverage --coverageReporters=cobertura --coverageReporters=text
   artifacts:
     when: always
     reports:
       junit: front-end/junit.xml
+      coverage_report:
+        coverage_format: cobertura
+        path: front-end/coverage/cobertura-coverage.xml
 
 backend:build:
   stage: build
   image: mcr.microsoft.com/dotnet/sdk:8.0
+  cache:
+    paths:
+      - .nuget/packages/
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
       changes: [back-end/**/*, .gitlab-ci.yml]
@@ -57,7 +108,7 @@ backend:build:
       changes: [back-end/**/*, .gitlab-ci.yml]
   script:
     - cd back-end
-    - dotnet publish src/PolicyHub.Api -c Release -o publish /p:UseAppHost=false
+    - dotnet publish back-end.csproj -c Release -o publish /p:UseAppHost=false
   artifacts:
     paths:
       - back-end/publish/
@@ -65,6 +116,11 @@ backend:build:
 frontend:build:
   stage: build
   image: node:20-alpine
+  cache:
+    key:
+      files: [front-end/package-lock.json]
+    paths:
+      - front-end/node_modules/
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
       changes: [front-end/**/*, .gitlab-ci.yml]
@@ -77,31 +133,6 @@ frontend:build:
   artifacts:
     paths:
       - front-end/.next/
-
-backend:lint:
-  stage: lint
-  image: mcr.microsoft.com/dotnet/sdk:8.0
-  rules:
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-      changes: [back-end/**/*, .gitlab-ci.yml]
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-      changes: [back-end/**/*, .gitlab-ci.yml]
-  script:
-    - cd back-end
-    - dotnet format src/PolicyHub.Api --verify-no-changes
-
-frontend:lint:
-  stage: lint
-  image: node:20-alpine
-  rules:
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-      changes: [front-end/**/*, .gitlab-ci.yml]
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-      changes: [front-end/**/*, .gitlab-ci.yml]
-  script:
-    - cd front-end
-    - npm ci
-    - npm run lint
 
 backend:package:
   stage: package
@@ -119,7 +150,8 @@ backend:package:
   script:
     - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
     - cd back-end
-    - docker build -t $IMAGE_NAME:latest .
+    - docker build -t $IMAGE_NAME:$CI_COMMIT_SHORT_SHA -t $IMAGE_NAME:latest .
+    - docker push $IMAGE_NAME:$CI_COMMIT_SHORT_SHA
     - docker push $IMAGE_NAME:latest
 
 frontend:package:
@@ -138,5 +170,6 @@ frontend:package:
   script:
     - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
     - cd front-end
-    - docker build -t $IMAGE_NAME:latest .
+    - docker build -t $IMAGE_NAME:$CI_COMMIT_SHORT_SHA -t $IMAGE_NAME:latest .
+    - docker push $IMAGE_NAME:$CI_COMMIT_SHORT_SHA
     - docker push $IMAGE_NAME:latest

@@ -1,48 +1,50 @@
 # Design Decisions (ADR-lite)
 
 ## 1) Database Provider
-
 - **Status:** Accepted
-- **Context:** โจทย์อนุญาตให้เลือก PostgreSQL หรือ SQL Server
-- **Decision:** เลือก SQL Server (หรือ PostgreSQL) เพราะ [เหตุผลจริงของคุณ เช่น ทีมคุ้นเคย, เครื่องมือ, ภาพรวม deployment]
-- **Consequences:** ต้องมี EF Core provider/config/migration ที่สอดคล้อง; ถ้าจะรองรับ 2 DB ในอนาคตต้องแยก migrations/provider strategy
+- **Decision:** Use SQL Server with EF Core.
+- **Why:** Matches the current backend implementation and docker-compose setup; easy local run with SQL Server container.
+- **Consequence:** Migrations/provider are SQL Server specific. Switching DB requires provider/migration adjustments.
 
-## 2) Layered Architecture (Clean Architecture แบบเบา)
-
+## 2) Backend Architecture
 - **Status:** Accepted
-- **Context:** ต้องแยก business rules ออกจาก controller/infrastructure และทดสอบ domain ได้ง่าย
-- **Decision:** ใช้โครง `Api / Application / Domain / Infrastructure` โดย Domain ไม่มี dependency ภายนอก และใช้ DTO แยกจาก entity
-- **Consequences:** โค้ดเพิ่มขึ้นเล็กน้อยแต่ทดสอบและบังคับกฎธุรกิจง่ายขึ้น
+- **Decision:** Clean Architecture-lite in one .NET project (`Api`, `Application`, `Domain`, `Infrastructure` folders).
+- **Why:** Keeps business rules testable and separated from controllers/EF concerns without over-engineering.
+- **Consequence:** Slightly more files/mapping, but clearer boundaries and easier unit testing.
 
-## 3) Time Abstraction
-
+## 3) Validation and Error Contract
 - **Status:** Accepted
-- **Context:** กฎอายุ/วันหมดอายุ/policy number ต่อวัน ต้องทดสอบแบบ deterministic
-- **Decision:** ใช้ `TimeProvider` (.NET 8) inject เข้า service/repository ที่เกี่ยวข้อง แทน `DateTime.Now`
-- **Consequences:** เทสควบคุมเวลาได้; ต้องระวังไม่หลุดไปใช้ `DateTime.Now` ในจุดอื่น
+- **Decision:** FluentValidation/DataAnnotations for input validation; domain/service rules for business invariants; global middleware returns RFC 7807 ProblemDetails (`type,title,status,errors,traceId`).
+- **Why:** Consistent error handling for frontend and automated tests.
+- **Consequence:** All new endpoints should reuse the same ProblemDetails pattern.
 
-## 4) Policy Number Generation
-
-- **Status:** Accepted / Partial
-- **Context:** รูปแบบ `POL-YYYYMMDD-XXXX` ต้อง unique และ running ต่อวัน มีความเสี่ยง race condition เมื่อหลาย instance
-- **Decision:** ใช้ [counter table + transaction/lock + unique index + retry] หรือวิธีที่คุณทำจริง
-- **Consequences:** ลดโอกาสซ้ำ แต่ยังต้องทดสอบภายใต้ concurrency/load จริงถ้าใช้งาน production
-
-## 5) Error Contract (RFC 7807 ProblemDetails)
-
+## 4) Time Abstraction
 - **Status:** Accepted
-- **Context:** API ต้องตอบ error ให้ client เข้าใจและสอดคล้องกับสเปก
-- **Decision:** ใช้ GlobalExceptionMiddleware + ProblemDetailsFactoryHelper ให้คืน `type,title,status,errors,traceId` และ map 400/404/409 ตามประเภทปัญหา
-- **Consequences:** รูปแบบ error สม่ำเสมอ; ต้องคุมไม่ให้ controller คืน error รูปแบบอื่นปน
+- **Decision:** Use `TimeProvider` in business logic/time-sensitive paths.
+- **Why:** Deterministic tests for age calculation, expiration, and policy number date boundaries.
+- **Consequence:** Avoid `DateTime.Now/UtcNow` in domain/application logic.
 
-## 6) SSR vs CSR (Frontend)
-
+## 5) Policy Number Generation
 - **Status:** Accepted
-- **Context:** สเปกบังคับให้มีอย่างน้อย 1 หน้า SSR และต้องอธิบายเหตุผล
-- **Decision:** ใช้ SSR กับ [ชื่อหน้า เช่น Customer List/Detail] เพราะ [อ่านข้อมูลพร้อมตอนโหลดแรก/read-heavy] และใช้ CSR กับ [Form/Dialog/Filter] เพราะ [interactive สูง]
-- **Consequences:** ต้องจัดการ freshness/cache/revalidation ของข้อมูลให้เหมาะสม
+- **Decision:** Format `POL-YYYYMMDD-XXXX` with date key from `TimeProvider` (`CultureInfo.InvariantCulture`). SQL Server path uses transaction + `UPDLOCK, HOLDLOCK, ROWLOCK` query; non-SQL Server path falls back to EF query for tests.
+- **Why:** Prevents duplicate running numbers per day and keeps testability in Sqlite.
+- **Consequence:** For true multi-instance production scaling, consider a dedicated sequence/counter table strategy and concurrency stress tests.
 
-## 7) สิ่งที่ยังไม่ได้ทำ / Trade-offs
+## 6) Frontend Rendering Strategy
+- **Status:** Accepted
+- **Decision:**
+  - SSR: `/customers`, `/customers/[id]` using server fetch with `dynamic = 'force-dynamic'`.
+  - CSR: `/customers/new`, `/customers/[id]/edit`, `/policies`, `/policies/new`, `/policies/[id]/edit`.
+- **Why:** List/detail pages are read-heavy and benefit from fresh server-rendered data; forms and policy actions are interaction-heavy and benefit from client state, validation, and mutations.
+- **Consequence:** SSR pages depend on `API_INTERNAL_URL` in Docker; CSR uses `NEXT_PUBLIC_API_URL`.
 
-- ยังไม่มี [JWT เต็มรูปแบบ / integration tests / outbox / audit log] เพราะ [เหตุผลเวลา/ขอบเขต]
-- ถ้ามีเวลาเพิ่มจะทำ [รายการถัดไป]
+## 7) Frontend Data/Error Handling
+- **Status:** Accepted
+- **Decision:** Central `apiFetch` wrapper throws `ApiError` with ProblemDetails; forms map `errors` to fields and show root error messages.
+- **Why:** Consistent UX for validation/conflict/not-found errors.
+- **Consequence:** Backend error contract changes must be reflected in frontend types/handling.
+
+## 8) Trade-offs / Not Implemented
+- **Status:** Open
+- **Items:** JWT auth/RBAC (Level 2), integration tests with WebApplicationFactory/Testcontainers (Level 2), audit log/rate limiting, full frontend E2E.
+- **Reason:** Prioritized required Level 1 functionality, tests, and delivery artifacts.
